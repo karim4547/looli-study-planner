@@ -399,6 +399,7 @@ nav button{position:relative}
 .wgrid{display:grid;gap:4px;margin:8px 0}.wrow{display:grid;grid-template-columns:repeat(5,38px);gap:4px}.wrow i{height:38px;display:grid;place-items:center;font-style:normal;font-weight:800;border:2px solid var(--line);border-radius:6px}.wrow i.hit{background:#4fa79a;color:#fff;border-color:#4fa79a}.wrow i.near{background:#d2a22f;color:#fff;border-color:#d2a22f}.wrow i.miss{background:var(--grey);color:var(--muted)}
 .tq{padding:8px 0;border-bottom:1px dashed var(--line)}.tq small{display:block;color:var(--muted)}.mqopts{display:grid;gap:8px}
 .frb{margin:8px 0;line-height:2.1}.frb b{display:inline-block;min-width:28px}
+.linkbtn{border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;padding:0}
 .cmlayer{position:absolute;inset:0;transform-origin:0 0}
 .cmov{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .ovi{position:absolute;left:0;top:0;width:0;height:0}
@@ -915,6 +916,8 @@ const A={
  spMQ(){const qs=[...MQ].sort(()=>Math.random()-.5).slice(0,5);SP.mq={qs,i:0,score:0};mqShow()},
  spMQA(a){const st=SP.mq,q=st.qs[st.i];if(a===q[1]){st.score++;toast('✅ Right!')}else toast('❌ It was '+q[1]);st.i++;if(st.i>=st.qs.length){close();spPost({t:'mq',score:st.score});celebrate(`Marvel quiz: ${st.score}/5`)}else mqShow()},
  spFree(){freeRooms()},
+ spRetry(){SP.err='';SP.last=0;spPull()},
+ spSignOut(){sb&&sb.auth.signOut();toast('Signed out of our space.')},
  install(){const e=window.__bip;if(!e)return;e.prompt();e.userChoice.finally(()=>{window.__bip=null;close()})},
  notifOn(){if(!('Notification' in window))return toast('This browser can\'t show notifications. On iPhone, install the app first (Share → Add to Home Screen).');Notification.requestPermission().then(p=>{if(p==='granted'){notify('Notifications are on','You\'ll hear about nudges, grades and deadlines.','test',true);toast('Notifications are on.')}else toast('Notifications were not allowed.');close()})},
  prof(id){if(id===PID||!PROFILES[id])return;try{const cur=syncCfg(),nk='looli-planner-sync'+PROFILES[id].sfx;let t={};try{t=JSON.parse(localStorage.getItem(nk))||{}}catch(e){}if(!t.token&&cur.token)localStorage.setItem(nk,JSON.stringify({repo:cur.repo,token:cur.token}));localStorage.setItem('planner-profile',id);sessionStorage.removeItem('booted')}catch(e){}location.href=location.pathname+'?p='+id},
@@ -968,52 +971,51 @@ const CAMPUS={lat:29.98826,lng:31.44571};
 const WHO={karim:{name:'Karim',emoji:'🦾',color:'#29d9ff'},looli:{name:'Looli',emoji:'🎀',color:'#e2638f'}};
 const ME=PID,YOU=PID==='karim'?'looli':'karim';
 const SPK='space:'+PID;
-const SP={etag:{},issues:{},pres:{},shared:null,comments:[],seen:0,err:'',loading:false,last:0,timer:null,watch:null,map:null,mk:{},line:null,pins:[],bld:null,lastSent:null,sentAt:0};
+const SP={member:null,etag:{},issues:{},pres:{},shared:null,comments:[],seen:0,err:'',loading:false,last:0,timer:null,watch:null,map:null,mk:{},line:null,pins:[],bld:null,lastSent:null,sentAt:0};
 try{Object.assign(SP,{seen:+(JSON.parse(localStorage.getItem(SPK))||{}).seen||0})}catch(e){}
 const spLocal=()=>{try{return JSON.parse(localStorage.getItem(SPK))||{}}catch(e){return {}}};
 const spSet=o=>{try{localStorage.setItem(SPK,JSON.stringify({...spLocal(),...o}))}catch(e){}};
 const DEFAULT_SHARED=()=>({ttt:{b:'.........',turn:'looli',win:'',score:{karim:0,looli:0}},c4:{b:'.'.repeat(42),turn:'karim',win:'',score:{karim:0,looli:0}},rps:{karim:'',looli:'',round:1,last:'',score:{karim:0,looli:0}},places:[],meet:null,dates:[],stats:{together:[],studyMins:0}});
-async function gh(path,opt={}){const c=syncCfg();if(!c.token)throw new Error('nokey');
-  const get=!opt.method||opt.method==='GET',hit=get&&SP.etag[path],h={Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','Content-Type':'application/json'};
-  if(hit)h['If-None-Match']=hit.e;
-  const r=await fetch(`https://api.github.com/repos/${c.repo||'karim4547/looli-data'}${path}`,{cache:'no-store',...opt,headers:h});
-  if(r.status===304&&hit)return hit.d;
-  if(r.status===401||r.status===403||r.status===404){const e=new Error('perm');e.status=r.status;throw e}
-  if(!r.ok)throw new Error('http '+r.status);const d=r.status===204?null:await r.json();
-  if(get&&r.headers.get('ETag'))SP.etag[path]={e:r.headers.get('ETag'),d};return d}
-const enc=o=>'Our space data, managed by the planner app. Please don\'t edit by hand.\n\n```json\n'+JSON.stringify(o)+'\n```';
-const dec=b=>{const m=(b||'').match(/```json\n([\s\S]*?)\n```/);try{return m?JSON.parse(m[1]):null}catch(e){return null}};
-async function spIssue(title,init){if(SP.issues[title])return SP.issues[title];
-  const made=await gh('/issues',{method:'POST',body:JSON.stringify({title:'space:'+title,body:enc(init)})});
-  try{const list=await gh('/issues?state=open&per_page=100&sort=created&direction=asc');const first=list.find(i=>i.title==='space:'+title);if(first&&first.number<made.number){gh(`/issues/${made.number}`,{method:'PATCH',body:JSON.stringify({state:'closed'})}).catch(()=>{});SP.issues[title]=first;return first}}catch(e){}
-  SP.issues[title]=made;return made}
-async function spPull(withComments=true){if(SP.loading)return;SP.loading=true;
-  try{const list=await gh('/issues?state=open&per_page=100&sort=created&direction=asc');const map={};
-    const dup=[];for(const i of list)if(i.title.startsWith('space:')&&!i.pull_request){const k=i.title.slice(6);if(!map[k])map[k]=i;else if(map[k].number>i.number){dup.push(map[k]);map[k]=i}else dup.push(i)}
-    for(const k in map)SP.issues[k]=map[k];
-    for(const i of dup)gh(`/issues/${i.number}`,{method:'PATCH',body:JSON.stringify({state:'closed'})}).catch(()=>{});
-    for(const w of ['karim','looli'])SP.pres[w]=dec(SP.issues['presence:'+w]?.body)||SP.pres[w]||null;
-    if(Date.now()-(SP.sharedHold||0)>4000){const prev=SP.shared;SP.shared={...DEFAULT_SHARED(),...(dec(SP.issues['shared']?.body)||SP.shared||{})};if(prev){for(const [g,n] of [['ttt','tic-tac-toe'],['c4','connect four']])if(prev[g]?.turn!==ME&&SP.shared[g]?.turn===ME&&!SP.shared[g].win)notify('🎮 Your move',`${WHO[YOU].name} played in ${n}`,'game-'+g);if(prev.meet?.until!==SP.shared.meet?.until&&SP.shared.meet?.by===YOU)notify('📍 Meet me',`${WHO[YOU].name}: ${SP.shared.meet.msg||'Meet me here'}`,'meet',true)}}
-    if(withComments||!SP.issues.board){const board=await spIssue('board',{});const since=SP.since||'';const started=new Date(Math.floor((Date.now()-180000)/3600000)*3600000).toISOString();
-    let cm=[];for(let pg=1;pg<=5;pg++){const part=await gh(`/issues/${board.number}/comments?per_page=100&page=${pg}${since?'&since='+encodeURIComponent(since):''}`);cm=cm.concat(part);if(part.length<100)break}
-    const first=!SP.comments.length;for(const c of cm){if(SP.comments.some(x=>x.id===c.id))continue;const o=dec(c.body);if(o){SP.comments.push({...o,id:c.id,at:c.created_at});if(!first&&o.from===YOU&&SP.last){const m={note:['📝 New note',o.text],answer:['✨ '+WHO[YOU].name+' answered today\'s question','Answer yours to see it'],photo:['📸 '+WHO[YOU].name+' posted today\'s photo',''],voice:['🎙️ Voice note from '+WHO[YOU].name,'Tap to listen'],word:['🔤 '+WHO[YOU].name+' finished today\'s word',''],trivia:['🤔 New question from '+WHO[YOU].name,o.q||'']}[o.t];if(m)notify(m[0],m[1]||'',o.t)}}}
-    SP.comments.sort((a,b)=>a.at<b.at?-1:1);SP.since=started}SP.err='';SP.last=Date.now();spInbox();spTogether();
-  }catch(e){SP.err=e.message==='nokey'?'nokey':e.status?'perm':'net'}
-  finally{SP.loading=false}
-  if(cur==='space')spPaint()}
+/* ---------- live sync through Supabase (same project and sign-in as the MCU Marathon app) ---------- */
+const SBC={url:'https://tvimgspsjdmpxeacivrg.supabase.co',key:'sb_publishable_E-LphMPGDUwCi2PwOTawzQ_zqe99q_W'};
+let sb=null,sbUser=null,sbChan=null;
+function loadSB(){if(window.supabase?.createClient)return Promise.resolve();if(SP.sbl)return SP.sbl;
+  SP.sbl=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=ok;s.onerror=no;document.head.append(s)});return SP.sbl}
+async function sbInit(){if(sb)return sb;await loadSB();sb=window.supabase.createClient(SBC.url,SBC.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'planner-space-auth'}});
+  const {data}=await sb.auth.getSession();sbUser=data.session?.user||null;sb.auth.onAuthStateChange((_e,s)=>{const was=sbUser?.id;sbUser=s?.user||null;if(sbUser&&sbUser.id!==was){SP.last=0;spPull()}if(!sbUser){SP.err='auth';spPaint()}});return sb}
+const rowToC=r=>({...(r.data||{}),t:r.kind,from:r.who,ts:Date.parse(r.created_at),id:r.id,at:r.created_at});
+function spNotifyRow(o){if(o.from!==YOU)return;const m={note:['📝 New note',o.text],answer:['✨ '+WHO[YOU].name+' answered today\'s question','Answer yours to see it'],photo:['📸 '+WHO[YOU].name+' posted today\'s photo',''],voice:['🎙️ Voice note from '+WHO[YOU].name,'Tap to listen'],word:['🔤 '+WHO[YOU].name+' finished today\'s word',''],trivia:['🤔 New question from '+WHO[YOU].name,o.q||'']}[o.t];if(m)notify(m[0],m[1]||'',o.t)}
+function spApplyKV(key,value){if(key.startsWith('presence:')){SP.pres[key.slice(9)]=value;return}
+  if(key==='shared'&&Date.now()-(SP.sharedHold||0)>800){const prev=SP.shared;SP.shared={...DEFAULT_SHARED(),...(value||{})};
+    if(prev){for(const [g,n] of [['ttt','tic-tac-toe'],['c4','connect four']])if(prev[g]?.turn!==ME&&SP.shared[g]?.turn===ME&&!SP.shared[g].win)notify('🎮 Your move',`${WHO[YOU].name} played in ${n}`,'game-'+g);
+      if(prev.meet?.until!==SP.shared.meet?.until&&SP.shared.meet?.by===YOU)notify('📍 Meet me',`${WHO[YOU].name}: ${SP.shared.meet.msg||'Meet me here'}`,'meet',true)}}}
+async function spPull(){if(SP.loading)return;SP.loading=true;
+  try{await sbInit();if(!sbUser){SP.err='auth';return}
+    if(!SP.member){const em=(sbUser.email||'').toLowerCase();const {data:mem,error}=await sb.from('members').select('email,who').eq('email',em).maybeSingle();if(error)throw error;if(!mem){await sb.auth.signOut();SP.err='notmember';return}SP.member=mem}
+    const [kv,feed]=await Promise.all([sb.from('space_kv').select('key,value'),sb.from('space_feed').select('*').order('created_at',{ascending:false}).limit(400)]);
+    if(kv.error)throw kv.error;if(feed.error)throw feed.error;
+    for(const r of kv.data)spApplyKV(r.key,r.value);if(!SP.shared)SP.shared=DEFAULT_SHARED();
+    SP.comments=feed.data.map(rowToC).reverse();SP.err='';SP.last=Date.now();spInbox();spTogether();spLive()
+  }catch(e){SP.err=/fetch|network/i.test(e.message||'')?'net':'db';SP.errMsg=e.message||''}
+  finally{SP.loading=false;if(cur==='space')spPaint()}}
+function spLive(){if(sbChan)return;sbChan=sb.channel('planner-space')
+  .on('postgres_changes',{event:'*',schema:'public',table:'space_kv'},p=>{const r=p.new&&p.new.key?p.new:null;if(r){spApplyKV(r.key,r.value);if(r.key.startsWith('presence:'))spTogether();spPaint()}})
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'space_feed'},p=>{const c=rowToC(p.new);if(SP.comments.some(x=>x.id===c.id))return;SP.comments.push(c);spNotifyRow(c);spInbox();spPaint()})
+  .on('postgres_changes',{event:'DELETE',schema:'public',table:'space_feed'},p=>{const id=p.old?.id;SP.comments=SP.comments.filter(c=>c.id!==id);spPaint()})
+  .subscribe(st=>{if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){sbChan=null;setTimeout(()=>{if(sbUser)spLive()},4000)}})}
+async function spKV(key,value){const {error}=await sb.from('space_kv').upsert({key,value,updated_at:new Date().toISOString()});if(error)throw error}
 async function spSaveShared(fn){if(!SP.shared)await spPull();const s=SP.shared||DEFAULT_SHARED();fn(s);SP.shared=s;SP.sharedHold=Infinity;spPaint();
-  try{const i=await spIssue('shared',s);let fresh=s;try{const f=await gh(`/issues/${i.number}`);const d=dec(f.body);if(d){fresh={...DEFAULT_SHARED(),...d};fn(fresh)}}catch(e){}
-    SP.shared=fresh;await gh(`/issues/${i.number}`,{method:'PATCH',body:JSON.stringify({body:enc(fresh)})});SP.issues['shared'].body=enc(fresh)}finally{SP.sharedHold=Date.now()-3000}spPaint()}
-async function spPost(o){const b=await spIssue('board',{});const c=await gh(`/issues/${b.number}/comments`,{method:'POST',body:JSON.stringify({body:enc({...o,from:ME,ts:Date.now()})})});
-  SP.comments.push({...o,from:ME,ts:Date.now(),id:c.id,at:c.created_at});spPaint()}
-async function spDel(id){const b=SP.issues.board;if(!b)return;await gh(`/issues/comments/${id}`,{method:'DELETE'});SP.comments=SP.comments.filter(c=>c.id!==id);spPaint()}
+  try{let fresh=s;const {data}=await sb.from('space_kv').select('value').eq('key','shared').maybeSingle();if(data?.value){fresh={...DEFAULT_SHARED(),...data.value};fn(fresh)}SP.shared=fresh;await spKV('shared',fresh)}
+  catch(e){toast('Couldn\'t save. Check the connection.')}finally{SP.sharedHold=Date.now()}spPaint()}
+async function spPost(o){const {t,...rest}=o;const {data,error}=await sb.from('space_feed').insert({who:ME,kind:t,data:rest}).select().single();if(error)throw error;const c=rowToC(data);if(!SP.comments.some(x=>x.id===c.id))SP.comments.push(c);spPaint()}
+async function spDel(id){const {error}=await sb.from('space_feed').delete().eq('id',id);if(!error){SP.comments=SP.comments.filter(c=>c.id!==id);spPaint()}}
 /* ---------- my presence ---------- */
 function myNow(){const L=liveInfo();let cls='';if(L.curC){const c=C(L.curC.course);cls=`${CN(c)||L.curC.course} ${L.curC.kind}${L.curC.room?' · '+L.curC.room:''}`}
   return {cls,room:L.curC?.room||'',next:L.next&&!L.nextDay?`${CN(C(L.next.course))||L.next.course} at ${PER[L.next.period]?.[0]||''}`:''}}
 function myPres(){const l=spLocal(),live=l.share&&!l.ghost&&SP.here;return {nt:nextTut(),name:WHO[ME].name,skin:P.skin,ts:Date.now(),mood:l.mood||'',status:l.status||'',ghost:!!l.ghost,focus:l.focus||null,...myNow(),lat:live?SP.here.lat:null,lng:live?SP.here.lng:null,acc:live?Math.round(SP.here.acc):null}}
 async function spSendMe(extra={},force){const p={...myPres(),...extra};if(!force&&SP.lastSent){const moved=p.lat!=null&&SP.lastSent.lat!=null?distM(p,SP.lastSent):0;
     if((p.lat==null)===(SP.lastSent.lat==null)&&moved<20&&Date.now()-SP.sentAt<110000&&p.mood===SP.lastSent.mood&&p.status===SP.lastSent.status&&p.ghost===SP.lastSent.ghost&&JSON.stringify(p.focus)===JSON.stringify(SP.lastSent.focus)&&p.cls===SP.lastSent.cls)return}
-  try{const i=await spIssue('presence:'+ME,p);await gh(`/issues/${i.number}`,{method:'PATCH',body:JSON.stringify({body:enc(p)})});SP.pres[ME]=p;SP.lastSent=p;SP.sentAt=Date.now();spTogether();arriveCheck(p);if(cur==='space')spPaint()}catch(e){}}
+  try{if(!sbUser)return;await spKV('presence:'+ME,p);SP.pres[ME]=p;SP.lastSent=p;SP.sentAt=Date.now();spTogether();arriveCheck(p);if(cur==='space')spPaint()}catch(e){}}
 function spLocate(on){if(!navigator.geolocation){toast('This browser can\'t share location.');return}
   if(SP.watch!=null){navigator.geolocation.clearWatch(SP.watch);SP.watch=null}
   if(!on)return;SP.watch=navigator.geolocation.watchPosition(pos=>{const {latitude:lat,longitude:lng,accuracy:acc}=pos.coords;SP.here={lat,lng,acc};if(!spLocal().ghost)spSendMe()},
@@ -1317,19 +1319,20 @@ async function spRecord(){if(SP.rec){SP.rec.stop();return}if(!navigator.mediaDev
 function arriveCheck(p){if(p.lat==null)return;const on=inPolyXY(...toXY(p),CM.outline);if(SP.wasOn===undefined){SP.wasOn=on;return}if(on!==SP.wasOn){SP.wasOn=on;spPost({t:'ping',k:on?'arrive':'leave'})}}
 
 function mqShow(){const st=SP.mq,q=st.qs[st.i];modal(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Marvel quiz</h2><span class="small muted">${st.i+1} / 5 · ${st.score} right</span></div><p class="qd">${esc(q[0])}</p><div class="mqopts">${[...q[2]].sort(()=>Math.random()-.5).map(o=>`<button class="ghost" data-act="spMQA" data-id="${esc(o)}">${esc(o)}</button>`).join('')}</div>`)}
-function spSetupCard(){const k=SP.err==='nokey';return `<div class="card spsetup"><h2>Our space needs one more key</h2>
-  <p>${k?'Connect your data first (Settings → GUC data sync), then come back here.':'Your current key can read the planner data but can\'t write to our shared space yet.'}</p>
-  ${k?'':`<ol class="small"><li>On GitHub: Settings → Developer settings → Fine-grained tokens → <b>Generate new token</b>.</li><li>Repository access: only <b>looli-data</b>.</li><li>Permissions: <b>Contents: Read</b> and <b>Issues: Read and write</b>.</li><li>Paste it below on both phones (it replaces the old key and does both jobs).</li></ol>
-  <form id="spkey" class="row"><input name="k" type="password" placeholder="github_pat_…" autocomplete="off" style="flex:1"><button class="pri">Save key</button></form>`}</div>`}
+function spSetupCard(){const e=SP.err;return `<div class="card spsetup"><h2>${e==='db'?'Our space isn\'t ready yet':'Sign in to our space'}</h2>
+  ${e==='db'?`<p>The shared database answered with: <code>${esc(SP.errMsg||'')}</code>. If it says a table is missing, the one-time setup still needs to run.</p><button class="pri" data-act="spRetry">Try again</button>`:
+  `<p>Use the same email and password as the MCU Marathon app. Only you and ${WHO[YOU].name} can get in. You only sign in once on each phone.</p>${e==='notmember'?'<p class="warn">That email isn\'t on the list.</p>':''}
+  <form id="spauth"><label for="spe">Email</label><input id="spe" name="e" type="email" autocomplete="email" required><label for="spw">Password</label><input id="spw" name="p" type="password" autocomplete="current-password" required>
+  <div class="row end" style="margin-top:12px"><button class="pri">Sign in</button></div></form><p class="small muted">Forgot it? Reset it from the MCU app's sign-in screen; it's the same account.</p>`}</div>`}
 function spView(){if(!SP.last&&!SP.err){spPull()}
   const s=SP.shared||DEFAULT_SHARED(),me=myPres(),you=SP.pres[YOU],l=spLocal();
-  if(SP.err==='perm'||SP.err==='nokey')return `<div class="row"><h2>Our space</h2></div>${spSetupCard()}`;
+  if(['auth','notmember','db'].includes(SP.err)||(!sbUser&&SP.last===0&&SP.err))return `<div class="row"><h2>Our space</h2></div>${spSetupCard()}`;
   const dist=me.lat!=null&&you?.lat!=null?distM(me,you):null,tg=streak(s.stats?.together),fy=focusLeft(you?.focus),fm=focusLeft(l.focus);
   const d=today(),qa=SP.comments.filter(c=>c.t==='answer'&&c.day===d),mine=qa.find(c=>c.from===ME),theirs=qa.find(c=>c.from===YOU);
   const notes=SP.comments.filter(c=>c.t==='note').slice(-24).reverse();
   const youLine=you?[you.ghost?'👻 ghost mode':whereIs(you),you.cls?'in '+you.cls:'',fy?`focusing, ${fy} min left`:'',`seen ${ago(you.ts)}`].filter(Boolean).join(' · '):'hasn\'t opened the space yet';
   const ttt=s.ttt,c4=s.c4,rps=s.rps;
-  return `<div class="row"><h2>Our space</h2><p class="muted small" style="margin:0">Just the two of you. ${SP.loading?'Syncing…':SP.err==='net'?'Offline, showing the last update.':SP.last?'Updated '+ago(SP.last):''}</p></div>
+  return `<div class="row"><h2>Our space</h2><p class="muted small" style="margin:0">Just the two of you. ${SP.loading?'Syncing…':SP.err==='net'?'Offline, showing the last update.':sbChan?'🟢 Live':SP.last?'Updated '+ago(SP.last):''}${sbUser?` · <button class="linkbtn" data-act="spSignOut">Sign out</button>`:''}</p></div>
   <section class="card sphero">
     <div class="duo"><div class="pp me">${avatarHtml(ME,me)}<div><b>You</b><span>${esc(me.status||'')}</span></div></div>
       <div class="tie2"><span>${dist!=null?fmtD(dist):'💞'}</span><small>${dist!=null?(dist<60?'together!':'apart'):'link'}</small></div>
@@ -1375,8 +1378,8 @@ function spPaint(){if(cur!=='space')return;const html=spView(),ae=document.activ
   else{$('#view').innerHTML=html;spMap()}if($('#homemap')&&!$('#homemap svg'))spRoute();spBind()}
 function spBind(){extrasBind();const f=$('#spst');if(f)f.onsubmit=e=>{e.preventDefault();spSet({status:new FormData(f).get('s').trim()});spSendMe({},true);toast('Status set.')};
   const q=$('#spqa');if(q)q.onsubmit=e=>{e.preventDefault();const a=new FormData(q).get('a').trim();if(a)spPost({t:'answer',day:today(),a}).then(()=>{const t=SP.comments.find(c=>c.t==='answer'&&c.day===today()&&c.from===YOU);if(t)floatHearts('✨')})};
-  const k=$('#spkey');if(k)k.onsubmit=e=>{e.preventDefault();const t=new FormData(k).get('k').trim();if(!t)return;setSyncCfg({...syncCfg(),token:t});SP.err='';SP.last=0;spPull();toast('Key saved.')}}
-function spStart(){if(SP.timer)return;let n=0;SP.timer=setInterval(()=>{if(document.hidden)return;n++;const fast=cur==='space';if(!fast&&n%12)return;spPull(!fast||n%2===0);if(n%6===0||!fast)spSendMe()},1500);
+  const au=$('#spauth');if(au)au.onsubmit=async e=>{e.preventDefault();const d=new FormData(au);const b=au.querySelector('button');b.disabled=true;b.textContent='Signing in…';try{await sbInit();const {data,error}=await sb.auth.signInWithPassword({email:d.get('e').trim(),password:d.get('p')});if(error)throw error;sbUser=data.user||data.session?.user||sbUser;SP.err='';SP.member=null;await spPull();spSendMe({},true);toast('Signed in. Welcome to our space 💞')}catch(err){toast(err.message||'Sign-in failed.');b.disabled=false;b.textContent='Sign in'}}}
+function spStart(){if(SP.timer)return;let n=0;SP.timer=setInterval(()=>{if(document.hidden)return;n++;spSendMe();if(n%10===0&&!sbChan)spPull()},6000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sbUser){spPull();spSendMe({},true)}});
   if(spLocal().share&&!spLocal().ghost)spLocate(true);spPull().then(()=>spSendMe({},true))}
 Object.assign(A,{
   spShare(){const on=!(spLocal().share&&!spLocal().ghost);spSet({share:on,ghost:false});spLocate(on);if(!on)spSendMe({},true);else toast('Sharing your location with '+WHO[YOU].name+' while the app is open.');spPaint()},
