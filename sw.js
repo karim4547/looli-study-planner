@@ -1,5 +1,5 @@
 /* Offline support: the app page is fetched fresh when online and served from cache when offline. Data calls to GitHub are never cached here. */
-const C='looli-v1';
+const C='planner-v-icon2';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','./index.html','./icon-looli-192.png','./icon-karim-192.png']).catch(()=>{})));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;

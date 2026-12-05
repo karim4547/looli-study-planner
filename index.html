@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6c6d4">
 <title>Looli's Study Planner</title>
+<link id="ati" rel="apple-touch-icon" href="apple-looli.png?v=2">
+<link id="mfl" rel="manifest" href="manifest-looli.json?v=2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta id="amt" name="apple-mobile-web-app-title" content="Looli">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -504,8 +508,7 @@ const PID=(()=>{const ok=x=>PROFILES[x]?x:'';let q='';try{q=ok(new URLSearchPara
 const P=PROFILES[PID],HUD=P.skin==='hud';
 const W=HUD?{she:'you',her:'your',Her:'Your',has:'have',hits:'hit',needs:'need',adds:'add',him:'yourself'}:{she:'she',her:'her',Her:'Her',has:'has',hits:'hits',needs:'needs',adds:'adds',him:'her'};
 document.documentElement.dataset.skin=P.skin;
-(()=>{const l=document.createElement('link');l.rel='manifest';l.href='manifest-'+PID+'.json';document.head.appendChild(l);const a=document.createElement('link');a.rel='apple-touch-icon';a.href='apple-'+PID+'.png';document.head.appendChild(a);
-  const m=document.createElement('meta');m.name='apple-mobile-web-app-capable';m.content='yes';document.head.appendChild(m);const t=document.createElement('meta');t.name='apple-mobile-web-app-title';t.content=PID==='karim'?'Karim HUD':'Looli';document.head.appendChild(t);
+(()=>{document.getElementById('mfl').href='manifest-'+PID+'.json?v=2';document.getElementById('ati').href='apple-'+PID+'.png?v=2';document.getElementById('amt').content=PID==='karim'?'Karim HUD':'Looli';
   if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__bip=e})})();
 /* notifications: shown when the app is in the background (or always for important ones), only if allowed */
 function notify(title,body,tag,always){try{if(!('Notification' in window)||Notification.permission!=='granted')return;if(!always&&!document.hidden)return;
