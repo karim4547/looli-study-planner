@@ -5,10 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6c6d4">
 <title>Looli's Study Planner</title>
-<link id="ati" rel="apple-touch-icon" href="apple-looli.png?v=2">
-<link id="mfl" rel="manifest" href="manifest-looli.json?v=2">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta id="amt" name="apple-mobile-web-app-title" content="Looli">
+<script>
+/* Pick the profile before the browser reads the icon and install settings, so Karim's home-screen app never starts as Looli's */
+(function(){var ok={looli:1,karim:1},q='';try{q=new URLSearchParams(location.search).get('p')||''}catch(e){}
+if(!ok[q]){try{q=localStorage.getItem('planner-profile')||''}catch(e){}}
+if(!ok[q]){var m=document.cookie.match(/(?:^|; )lprof=([^;]*)/);q=m?m[1]:''}
+if(!ok[q])q='looli';
+document.write('<link id="ati" rel="apple-touch-icon" href="apple-'+q+'.png?v=3">'+
+'<link id="mfl" rel="manifest" href="manifest-'+q+'.json?v=3">'+
+'<meta name="apple-mobile-web-app-capable" content="yes">'+
+'<meta id="amt" name="apple-mobile-web-app-title" content="'+(q==='karim'?'Karim HUD':'Looli')+'">');
+if(q==='karim')document.title="Karim's Study HUD";})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -508,7 +516,7 @@ const PID=(()=>{const ok=x=>PROFILES[x]?x:'';let q='';try{q=ok(new URLSearchPara
 const P=PROFILES[PID],HUD=P.skin==='hud';
 const W=HUD?{she:'you',her:'your',Her:'Your',has:'have',hits:'hit',needs:'need',adds:'add',him:'yourself'}:{she:'she',her:'her',Her:'Her',has:'has',hits:'hits',needs:'needs',adds:'adds',him:'her'};
 document.documentElement.dataset.skin=P.skin;
-(()=>{document.getElementById('mfl').href='manifest-'+PID+'.json?v=2';document.getElementById('ati').href='apple-'+PID+'.png?v=2';document.getElementById('amt').content=PID==='karim'?'Karim HUD':'Looli';
+(()=>{document.getElementById('mfl').href='manifest-'+PID+'.json?v=3';document.getElementById('ati').href='apple-'+PID+'.png?v=3';document.getElementById('amt').content=PID==='karim'?'Karim HUD':'Looli';
   if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__bip=e})})();
 /* notifications: shown when the app is in the background (or always for important ones), only if allowed */
 function notify(title,body,tag,always){try{if(!('Notification' in window)||Notification.permission!=='granted')return;if(!always&&!document.hidden)return;
