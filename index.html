@@ -624,11 +624,18 @@ function mergeData(d){let nm=0,nt=0,nc=0;S.dismissed=S.dismissed||{};
   for(const rc of d.courses||[]){let c=S.courses.find(x=>x.code===rc.code);
     if(!c){c={id:rc.code,code:rc.code,name:rc.name,color:rc.color||COLORS[S.courses.length%COLORS.length][0],credits:rc.credits??'',goal:rc.goal||'C+',short:rc.short||'',exam:rc.exam||'',examName:rc.examName||'',groups:[]};S.courses.push(c);nc++}
     else{c.name=rc.name||c.name;if(rc.short)c.short=rc.short;if(rc.credits!=null&&!c.creditsSet)c.credits=rc.credits;if(rc.exam!==undefined){c.exam=rc.exam||'';c.examName=rc.examName||''}}
-    for(const rg of rc.groups||[]){let g=c.groups.find(x=>x.name===rg.name);
-      if(!g){g={id:uid(),name:rg.name,weight:rg.weight??0,best:rg.best||0,final:!!rg.final,items:[]};c.groups.push(g)}else{if(rg.weight!=null)g.weight=rg.weight;g.best=rg.best||0;g.final=!!rg.final}
-      for(const ri of rg.items||[]){const i=g.items.find(x=>x.name===ri.name);
-        if(!i){g.items.push({id:uid(),name:ri.name,score:ri.score??null,max:ri.max});if(ri.score!=null)nm++}
-        else{if(ri.score!=null&&+ri.score!==+i.score){i.score=ri.score;nm++}if(ri.max)i.max=ri.max}}}}
+    /* The cloud file decides each course's parts. Rebuild them in the cloud's order, keep this device's ids and any marks typed here,
+       move marks that changed part, and drop old parts that only held placeholders (so weights never add up past 100%). */
+    if((rc.groups||[]).length){const old=c.groups||[],oldItems=old.flatMap(g=>g.items.map(i=>({g,i})));const cloudNames=new Set(rc.groups.flatMap(rg=>(rg.items||[]).map(ri=>ri.name)));const taken=new Set();
+      const ng=rc.groups.map(rg=>{const og=old.find(x=>x.name===rg.name);const g={id:og?og.id:uid(),name:rg.name,weight:rg.weight??(og?og.weight:0),best:rg.best||0,final:!!rg.final,sum:!!rg.sum,items:[]};
+        for(const ri of rg.items||[]){const hit=oldItems.find(o=>o.i.name===ri.name&&!taken.has(o.i));let i;
+          if(hit){taken.add(hit.i);i=hit.i;if(ri.score!=null&&+ri.score!==+i.score){i.score=ri.score;nm++}if(ri.max)i.max=ri.max}
+          else{i={id:uid(),name:ri.name,score:ri.score??null,max:ri.max};if(ri.score!=null)nm++}
+          g.items.push(i)}
+        if(og)for(const i of og.items)if(!taken.has(i)&&!cloudNames.has(i.name)&&i.score!=null&&i.score!==''){taken.add(i);g.items.push(i)}
+        return g});
+      for(const og of old)if(!ng.some(g=>g.id===og.id)){const left=og.items.filter(i=>!taken.has(i)&&!cloudNames.has(i.name)&&i.score!=null&&i.score!=='');if(left.length)ng.push({...og,items:left})}
+      c.groups=ng}}
   for(const rt of d.tasks||[]){if(S.dismissed[rt.key])continue;const t=S.tasks.find(x=>x.key===rt.key);
     if(!t){S.tasks.push({id:uid(),key:rt.key,title:rt.title,course:rt.course||'',due:rt.due||'',pri:rt.pri||'normal',done:false});nt++}
     else if(!t.edited){t.title=rt.title;t.due=rt.due||'';t.pri=rt.pri||t.pri}}
