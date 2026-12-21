@@ -557,8 +557,11 @@ const isOn=i=>i.score!==null&&i.score!==''&&+i.max>0;
 function gstat(g){
   const k=Math.min(+g.best||g.items.length,g.items.length)||1;
   const done=g.items.filter(isOn).map(i=>({i,p:+i.score/+i.max*100})).sort((a,b)=>b.p-a.p);
-  const used=done.slice(0,k),frac=used.length/k,w=+g.weight||0;
-  const pct=used.length?used.reduce((s,x)=>s+x.p,0)/used.length:null;
+  const used=done.slice(0,k),w=+g.weight||0;let frac=used.length/k;
+  let pct=used.length?used.reduce((s,x)=>s+x.p,0)/used.length:null;
+  if(g.sum&&g.items.length){/* marks-weighted part: each item counts by its own max (e.g. project milestones out of 2, 5, 4…) */
+    const all=g.items.reduce((s,i)=>s+(+i.max||0),0),um=used.reduce((s,x)=>s+(+x.i.max||0),0),us=used.reduce((s,x)=>s+(+x.i.score||0),0);
+    frac=all?um/all:frac;pct=um?us/um*100:null}
   return {k,used,done,open:g.items.filter(i=>!isOn(i)),slots:k-used.length,frac,pct,earned:pct===null?0:w*frac*pct/100,marked:w*frac,left:w*(1-frac)};
 }
 function sim(c,cw,fn){let t=0;for(const g of c.groups){const w=+g.weight||0;if(!g.items.length)continue;const k=Math.min(+g.best||g.items.length,g.items.length);
